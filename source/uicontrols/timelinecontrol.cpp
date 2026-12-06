@@ -35,11 +35,14 @@ namespace TTK
                         panelBackgroundContent.c_str(),
                         (unsigned int)panelBackgroundContent.size())));
 
+        readProcessorSegment();
+        readProcessorFilePath();
+
         holdControl = new HoldControl(viewSize, listener, processor);
         listener->controlTagDidChange(holdControl);
 
-        readProcessorSegment();
-        readProcessorFilePath();
+        dropTarget = makeOwned<FileDropTarget>(*this);
+        setDropTarget(dropTarget);
 
         timer = makeOwned<CVSTGUITimer>(
             [this](auto*) { invalid(); },
@@ -49,6 +52,9 @@ namespace TTK
 
     TimelineControl::~TimelineControl()
     {
+        dropTarget->detach();
+        setDropTarget(nullptr);
+
         listener->controlTagWillChange(holdControl);
         delete holdControl;
     }
@@ -246,6 +252,45 @@ namespace TTK
         event.consumed = true;
     }
 
+    DragOperation TimelineControl::FileDropTarget::onDragEnter(DragEventData eventData)
+    {
+        return DragOperation::Copy;
+    }
+
+    DragOperation TimelineControl::FileDropTarget::onDragMove(DragEventData eventData)
+    {
+        return DragOperation::Copy;
+    }
+
+    bool TimelineControl::FileDropTarget::onDrop(DragEventData eventData)
+    {
+        if (!owner)
+        {
+            return false;
+        }
+
+        if (!eventData.drag)
+        {
+            return false;
+        }
+
+        for (unsigned int index = 0; index < eventData.drag->getCount(); index++)
+        {
+            const void* data = nullptr;
+            IDataPackage::Type type = IDataPackage::kError;
+            eventData.drag->getData(index, data, type);
+            if (type != IDataPackage::kFilePath || !data)
+            {
+                continue;
+            }
+
+            owner->readNewFile(static_cast<const char*>(data));
+            return true;
+        }
+
+        return false;
+    }
+
     void TimelineControl::selectNewFile()
     {
         CNewFileSelector* selector = CNewFileSelector::create(getFrame(), CNewFileSelector::kSelectFile);
@@ -261,7 +306,13 @@ namespace TTK
         selector->addFileExtension(CFileExtension("FLAC", "flac"));
         selector->run(this);
 
-        const char* path = selector->getSelectedFile(0);
+        readNewFile(selector->getSelectedFile(0));
+
+        selector->forget();
+    }
+
+    void TimelineControl::readNewFile(const char* path)
+    {
         if (path && processor.readNewFile(path))
         {
             readProcessorSegment();
@@ -272,8 +323,6 @@ namespace TTK
         {
             filePath = ERROR_FILE_PATH;
         }
-
-        selector->forget();
     }
 
     void TimelineControl::readProcessorSegment()

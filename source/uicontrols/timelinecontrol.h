@@ -30,6 +30,22 @@ namespace TTK
         CBaseObject* newCopy() const override { return new TimelineControl(*this); }
 
     private:
+        class FileDropTarget
+            : public DropTargetAdapter,
+            public NonAtomicReferenceCounted
+        {
+        public:
+            FileDropTarget(TimelineControl& owner) : owner(&owner) {}
+            void detach() { owner = nullptr; }
+
+            DragOperation onDragEnter(DragEventData eventData) override;
+            DragOperation onDragMove(DragEventData eventData) override;
+            bool onDrop(DragEventData eventData) override;
+
+        private:
+            TimelineControl* owner;
+        };
+
         CRect timelineBox;
         CRect filePathBox;
         CRect holdIndicatorBox;
@@ -40,9 +56,11 @@ namespace TTK
         ITimelineControlProcessor& processor;
         UTF8String filePath;
         std::vector<CPoint> waveform;
+        SharedPointer<FileDropTarget> dropTarget;
         SharedPointer<CVSTGUITimer> timer;
 
         void selectNewFile();
+        void readNewFile(const char* path);
         void readProcessorSegment();
         void readProcessorFilePath();
     };

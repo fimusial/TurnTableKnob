@@ -1,10 +1,13 @@
+// must come first: the project headers below contain `using namespace VSTGUI;`, which makes
+// Steinberg's global AssertionHandler (fdebug.h, Debug only) ambiguous with VSTGUI::AssertionHandler
+#include "../controller.h"
+
 #include "timelinecontrolfactory.h"
 
 #include "vstgui/uidescription/detail/uiviewcreatorattributes.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
 
 #include "timelinecontrol.h"
-#include "../controller.h"
 
 namespace TTK
 {
